@@ -1,6 +1,14 @@
 # Changelog
 
 <!--next-version-placeholder-->
+## 2027.1.0 (2027-01-01)
+
+- Add a read-only **Next sleep window** timestamp sensor (start as state, end as
+	the `end_time` attribute) from the Owlet app API, polled every five minutes.
+	It is `unknown` while Owlet has no prediction, such as during a sleep session.
+- A failed window poll does not affect the sock entities. No new credentials,
+	dependencies or device commands.
+
 ## 2026.10.2 (2026-10-26)
 
 - Bundle the original Owlet icon for HACS branding validation after its removal

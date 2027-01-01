@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -18,12 +19,14 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.typing import StateType
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, SLEEP_STATES
-from .coordinator import OwletCoordinator
+from .coordinator import OwletCoordinator, OwletSleepWindowCoordinator
 from .entity import OwletBaseEntity
 
 
@@ -136,8 +139,40 @@ async def async_setup_entry(
             in coordinator.sock.properties
         ):
             sensors.append(OwletOxygenAverageSensor(coordinator))
+        sensors.append(
+            OwletSleepWindowSensor(config_entry.runtime_data, coordinator.sock.serial)
+        )
 
     async_add_entities(sensors)
+
+
+class OwletSleepWindowSensor(CoordinatorEntity[OwletSleepWindowCoordinator], SensorEntity):
+    """Start of the next predicted sleep window; its end is an attribute."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "sleepwindow"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: OwletSleepWindowCoordinator, serial: str) -> None:
+        """Initialize the sensor on the sock's existing device."""
+        super().__init__(coordinator)
+        self._serial = serial
+        self._attr_unique_id = f"{serial}-next_sleep_window"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, serial)})
+
+    @property
+    def _window(self):
+        return (self.coordinator.data or {}).get(self._serial)
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the window start, unknown without a prediction."""
+        return self._window[0] if self._window else None
+
+    @property
+    def extra_state_attributes(self):
+        """Return the window end."""
+        return {"end_time": self._window[1].isoformat()} if self._window else None
 
 
 class OwletSensor(OwletBaseEntity, SensorEntity):

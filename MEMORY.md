@@ -1,5 +1,14 @@
 # Owlet Maintenance Notes
 
+- Version2027.1.0 adds the read-only next sleep window from the app API
+  `GET accounts/{uid}/profiles/{pid}/sleep-window`. It exchanges the entry's
+  Firebase refresh token for an ID token (never persisted); profiles come from
+  `accounts/{uid}/services`, matched to socks by DSN.
+- Without a prediction (observed during an open sleep session) it returns
+  00:00-03:00 on 1 January with no predictionId: treat that as unknown.
+- Keep its coordinator in `entry.runtime_data`, outside `hass.data`, so its
+  interval never triggers the options reload and its failures stay isolated. Do
+  not call the `sleep-predictions` write actions.
 - Version2026.10.2 is a packaging-only update: bundled branding and corrected
   license documentation, without runtime, dependency or account changes.
 - Bundle the original 256x256 Owlet PNG at custom_components/owlet/brand/icon.png.
@@ -25,7 +34,7 @@
 - Version2026.10.1 exempts the existing manual base-station switch from sample
   freshness, retaining its original charging restriction. Do not prevent a user
   from manually starting monitoring just because stopped monitoring has old data.
-- tests/check_runtime.py runs eleven isolated checks with native HA classes.
+- tests/check_runtime.py runs thirteen isolated checks with native HA classes.
   The legacy tests were copied from a HA Core test environment and do not run
   standalone. Do not report them as passing without porting and running them.
 - Initial live validation: EU login and one charging V3 sock's properties.

@@ -98,6 +98,9 @@
             "skintemp": {
                 "name": "Skin temperature"
             },
+            "sleepwindow": {
+                "name": "Next sleep window"
+            },
             "sleepstate": {
                 "name": "Sleep state",
                 "state": {

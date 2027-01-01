@@ -19,8 +19,17 @@ from pyowletapi.exceptions import OwletAuthenticationError, OwletDevicesError
 
 from custom_components.owlet import async_migrate_entry, async_setup_entry, async_update_options
 from custom_components.owlet.config_flow import OwletConfigFlow
-from custom_components.owlet.coordinator import OwletCoordinator
-from custom_components.owlet.sensor import OwletSensor, OwletSleepSensor, SENSORS
+from custom_components.owlet.coordinator import (
+    OwletCoordinator,
+    OwletSleepWindowCoordinator,
+    parse_sleep_window,
+)
+from custom_components.owlet.sensor import (
+    OwletSensor,
+    OwletSleepSensor,
+    OwletSleepWindowSensor,
+    SENSORS,
+)
 from custom_components.owlet.binary_sensor import OwletAwakeSensor
 from custom_components.owlet.switch import OwletBaseSwitch, SWITCHES
 
@@ -179,6 +188,43 @@ class RuntimeChecks(unittest.IsolatedAsyncioTestCase):
         sock.properties.pop("heart_rate")
         self.assertFalse(heart.available)
         self.assertIsNone(heart.native_value)
+
+    async def test_sleep_window_ignores_the_no_prediction_placeholder(self):
+        placeholder = {"startTime": "2026-01-01T00:00:00Z", "endTime": "2026-01-01T03:00:00Z"}
+        self.assertIsNone(parse_sleep_window(placeholder))
+        self.assertIsNotNone(parse_sleep_window({**placeholder, "predictionId": "test"}))
+        for payload in ({}, {"startTime": None, "endTime": None},
+                        {"startTime": "2026-10-03T13:00:00", "endTime": "2026-10-03T14:00:00"}):
+            with self.subTest(payload=payload):
+                self.assertIsNone(parse_sleep_window(payload))
+
+    async def test_sleep_window_sensor_reads_start_and_end(self):
+        object.__setattr__(self.entry, "data",
+            MappingProxyType({**self.entry.data, "refresh": "test"}))
+        coordinator = OwletSleepWindowCoordinator(self.hass, self.entry)
+        coordinator._request = AsyncMock(side_effect=[
+            {"id_token": "id", "user_id": "me", "expires_in": "3600"},
+            {"services": [
+                {"serviceType": "SERVICE_TYPE_SOCK", "device": {"dsn": "test"},
+                 "profiles": ["accounts/me/profiles/child"]},
+                {"serviceType": "SERVICE_TYPE_CAM", "device": {"dsn": "camera"}},
+            ]},
+            {"startTime": "2026-10-03T13:00:00Z", "endTime": "2026-10-03T14:30:00Z"},
+        ])
+        await coordinator.async_refresh()
+        self.assertEqual(
+            coordinator._request.await_args.args[1],
+            "https://accounts.eu.owletdata.com/v2/accounts/me/profiles/child/sleep-window",
+        )
+        sensor = OwletSleepWindowSensor(coordinator, "test")
+        self.assertEqual(sensor.native_value, datetime(2026, 10, 3, 13, tzinfo=timezone.utc))
+        self.assertEqual(sensor.extra_state_attributes, {"end_time": "2026-10-03T14:30:00+00:00"})
+
+        # The cached token is reused, and a failed poll makes only this sensor unavailable.
+        coordinator._request = AsyncMock(side_effect=ClientConnectionError())
+        await coordinator.async_refresh()
+        self.assertEqual(coordinator._request.await_args.args[0], "GET")
+        self.assertFalse(sensor.available)
 
     async def test_charging_and_unknown_sleep_never_report_awake(self):
         sock = SimpleNamespace(serial="test", version=2,

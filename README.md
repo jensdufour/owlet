@@ -59,6 +59,20 @@ This integration provides the following entities:
 - Sensors - battery level, oxygen saturation, oxygen saturation 10 minute average, heart rate, battery time remaining, signal strength, and skin temperature.
 - Where the device exposes them: sleep state, awake state, movement, and a
 	diagnostic **Last cloud update** timestamp for V3 socks.
+- **Next sleep window**: a read-only timestamp with the predicted start as its
+	state and the end in the `end_time` attribute.
+
+The sleep window comes from the Owlet app API (not the sock cloud), is polled every
+five minutes with the stored refresh token, and is `unknown` while Owlet has no
+prediction, for example during a sleep session. It is an app estimate. A failure
+makes only this sensor unavailable. To act 15 minutes ahead, use a time trigger:
+
+```yaml
+- trigger: time
+  at:
+    entity_id: sensor.<your_sock>_next_sleep_window
+    offset: "-00:15:00"
+```
 
 The existing base-station switch and its charging restriction are retained;
 stale vitals do not prevent an explicit manual switch action. No alarm-silencing controls,
@@ -82,16 +96,17 @@ shared vitals timestamp and does not get this freshness check.
 
 This detects stale V3 vitals; it does **not** repair an upstream cloud/base-station
 freeze. Old samples while charging or monitoring is off are normal. Sensor
-support varies by model, firmware, region and app. Camera support, next sleep
-windows, recovery-mode controls and the upstream transient charging/battery spike
+support varies by model, firmware, region and app. Camera support,
+recovery-mode controls and the upstream transient charging/battery spike
 remain outside this release. Long-running active monitoring, real token expiry,
 world-region accounts and physical alarm delivery have not been live-validated.
 
 ## Development and verification
 
-Version `2026.10.1` has eleven isolated regressions using actual HA `2026.9.4`
+Version `2027.1.0` has thirteen isolated regressions using actual HA `2026.9.4`
 classes and Python `3.14.6`. They cover modern options/coordinator APIs, token and
-reauthentication handling, region migration, retry behavior and sparse/stale data.
+reauthentication handling, region migration, retry behavior, sparse/stale data
+and the sleep window parser, sensor and failure isolation.
 A bounded EU sign-in/device/property check passed for one charging V3 sock; this
 is not an active-monitoring or medical validation. `pyowletapi==2025.4.1` is pinned
 deliberately to the upstream's reverted version, not its incompatible release pin.

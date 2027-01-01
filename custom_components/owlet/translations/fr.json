@@ -102,6 +102,9 @@
             "skintemp": {
                 "name": "Température de la peau"
             },
+            "sleepwindow": {
+                "name": "Prochaine fenêtre de sommeil"
+            },
             "sleepstate": {
                 "name": "État de sommeil",
                 "state": {

@@ -11,5 +11,5 @@
   "requirements": [
     "pyowletapi==2025.4.1"
   ],
-  "version": "2026.10.2"
+  "version": "2027.1.0"
 }
